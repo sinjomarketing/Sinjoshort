@@ -18,8 +18,13 @@
       width: 100%; margin-top: 14px; padding: 13px; border: none; border-radius: 10px;
       background: #10b981; color: #09090b; font-weight: 700; font-size: 14px; cursor: pointer;
     }
+    .btn.inspect {
+      margin-top: 8px; padding: 10px; background: #27272a; color: #f4f4f5;
+      border: 1px solid #3f3f46; font-size: 13px;
+    }
     .btn.render { background: #8b5cf6; color: #fff; }
     .btn:disabled { opacity: 0.5; }
+    .hint { font-size: 12px; color: #71717a; margin-top: 6px; }
     .box { margin-top: 18px; background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 14px; display: none; }
     .copy-box { background: #0f1115; padding: 10px; border-radius: 8px; font-size: 13px; margin: 6px 0 12px; white-space: pre-wrap; }
     a.dl-link { display: inline-block; margin-top: 10px; color: #34d399; font-weight: 700; }
@@ -32,16 +37,18 @@
     <label>접속 비밀번호</label>
     <input type="password" id="pw" placeholder="Cloudflare ACCESS_PASSWORD" />
 
-    <label>1. 상품명</label>
+    <label>1. 제휴 링크 (쿠팡 파트너스 / 알리)</label>
+    <input id="affiliateLink" placeholder="https://link.coupang.com/..." />
+    <button id="inspectBtn" type="button" class="btn inspect">🔍 링크로 상품명 · 장점 자동 분석</button>
+    <div class="hint">단축 링크나 보안 페이지의 경우 일부 항목은 수동 보완이 필요할 수 있습니다.</div>
+
+    <label>2. 상품명</label>
     <input id="productName" placeholder="예: 실리콘 창문 틈새 바람막이" />
 
-    <label>2. 해결하는 불편함 / 핵심 장점</label>
+    <label>3. 해결하는 불편함 / 핵심 장점</label>
     <textarea id="features" rows="3" placeholder="예: 겨울철 창문 외풍 차단, 공구 없이 3초 부착, 난방비 절약, 5천원대 가성비"></textarea>
 
-    <label>3. 제휴 링크 (쿠팡 파트너스 / 알리)</label>
-    <input id="affiliateLink" placeholder="https://link.coupang.com/..." />
-
-    <button id="genBtn" class="btn">1단계: AI 대본 & 고정 댓글 생성</button>
+    <button id="genBtn" type="button" class="btn">1단계: AI 대본 & 고정 댓글 생성</button>
 
     <div id="resultBox" class="box">
       <label>유튜브 제목</label>
@@ -59,7 +66,7 @@
       <label>장면별 대본 JSON (필요시 직접 수정 가능)</label>
       <textarea id="scriptJson" rows="10"></textarea>
 
-      <button id="renderBtn" class="btn render">2단계: GitHub 무료 서버에서 쇼츠 MP4 자동 제작</button>
+      <button id="renderBtn" type="button" class="btn render">2단계: GitHub 무료 서버에서 쇼츠 MP4 자동 제작</button>
       <div id="renderStatus" style="margin-top:10px; font-size:13px;"></div>
     </div>
   </div>
@@ -69,9 +76,44 @@
     pw.value = localStorage.getItem('sinjoshorts_pw') || '';
     pw.addEventListener('input', () => localStorage.setItem('sinjoshorts_pw', pw.value));
 
+    const inspectBtn = document.getElementById('inspectBtn');
     const genBtn = document.getElementById('genBtn');
     const renderBtn = document.getElementById('renderBtn');
     const resultBox = document.getElementById('resultBox');
+
+    inspectBtn.addEventListener('click', async () => {
+      const url = document.getElementById('affiliateLink').value.trim();
+      if (!url) {
+        alert('먼저 제휴 링크를 입력해 주세요.');
+        return;
+      }
+      inspectBtn.disabled = true;
+      inspectBtn.textContent = '링크에서 상품 정보를 분석 중입니다...';
+      try {
+        const res = await fetch('/api/inspect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            password: pw.value,
+            url
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+
+        if (data.productName) {
+          document.getElementById('productName').value = data.productName;
+        }
+        if (data.features) {
+          document.getElementById('features').value = data.features;
+        }
+      } catch (e) {
+        alert('자동 분석 오류: ' + e.message);
+      } finally {
+        inspectBtn.disabled = false;
+        inspectBtn.textContent = '🔍 링크로 상품명 · 장점 자동 분석';
+      }
+    });
 
     genBtn.addEventListener('click', async () => {
       genBtn.disabled = true;
