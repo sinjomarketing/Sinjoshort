@@ -42,12 +42,9 @@ export async function onRequestPost(context) {
 
       pageSnippet = [
         `요청 URL: ${targetUrl}`,
-        `최종 URL: ${finalUrl}`,
-        `HTTP 상태: ${pageRes.status}`,
-        `HTML title: ${titleMatch ? titleMatch[1].trim() : ''}`,
-        `og:title: ${ogTitleMatch ? ogTitleMatch[1].trim() : ''}`,
-        `meta description: ${ogDescMatch ? ogDescMatch[1].trim() : ''}`,
-        `본문 일부: ${cleanText}`
+        `최종 URL: ${finalUrl}`, `HTTP 상태: ${pageRes.status}`,
+        `HTML title: ${titleMatch ? titleMatch[1].trim() : ''}`, `og:title: ${ogTitleMatch ? ogTitleMatch[1].trim() : ''}`,
+        `meta description: ${ogDescMatch ? ogDescMatch[1].trim() : ''}`, `본문 일부: ${cleanText}`
       ].join('\n');
     } catch (fetchErr) {
       pageSnippet = `요청 URL: ${targetUrl}\n직접 페이지 본문 조회 실패(${fetchErr.message}). URL 및 주소 구조 기반으로 추정 분석하세요.`;
@@ -68,7 +65,7 @@ ${pageSnippet}
 `.trim();
 
     const aiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${env.GEMINI_API_KEY}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
