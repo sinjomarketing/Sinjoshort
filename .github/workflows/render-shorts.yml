@@ -1,0 +1,32 @@
+name: Render SinjoShorts MP4
+
+on:
+  workflow_dispatch:
+    inputs:
+      script_json:
+        description: '쇼츠 대본 JSON'
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 한글 폰트 및 Python 패키지 설치
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-nanum ffmpeg
+          pip install edge-tts requests
+
+      - name: 쇼츠 MP4 렌더링
+        env:
+          SCRIPT_JSON: ${{ github.event.inputs.script_json }}
+        run: python scripts/make_short.py
+
+      - name: 완성된 MP4 업로드
+        uses: actions/upload-artifact@v4
+        with:
+          name: sinjo-short-mp4
+          path: output/short.mp4
+          retention-days: 7
