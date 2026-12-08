@@ -1,7 +1,7 @@
 async function callGeminiJson(apiKey, prompt, temperature = 0.3) {
   const models = [
-    'gemini-3.5-flash-lite',
-    'gemini-2.0-flash'
+    'gemini-3.8-flash',
+    'gemini-3.5-flash-lite'
   ];
 
   let lastError = '';
