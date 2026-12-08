@@ -1,54 +1,112 @@
 export async function onRequestPost(context) {
   const { request, env } = context;
   try {
-    const { password, productName, features, affiliateLink } = await request.json();
+    const {
+      password,
+      productName,
+      features,
+      affiliateLink,
+      stylePreset = 'problem_solving',
+      lengthPreset = 'standard',
+      itemNo = '01'
+    } = await request.json();
+
     if (env.ACCESS_PASSWORD && password !== env.ACCESS_PASSWORD) {
       return Response.json({ error: '비밀번호가 올바르지 않습니다.' }, { status: 401 });
     }
 
+    if (!productName || !features) {
+      return Response.json({ error: '상품명과 핵심 장점을 입력해 주세요.' }, { status: 400 });
+    }
+
+    const sceneCountMap = {
+      short: 4,
+      standard: 6,
+      detailed: 8
+    };
+    const sceneCount = sceneCountMap[lengthPreset] || 6;
+
+    const styleGuideMap = {
+      problem_solving: '첫 3초 안에 시청자가 겪는 일상 불편함을 콕 짚고, 제품으로 빠르게 해결되는 과정을 보여주는 3초 후킹·문제해결형 톤',
+      honest_review: '자취생·실사용자가 직접 써보고 느낀 장단점과 실용성을 담백하고 현실적으로 전하는 솔직 리뷰형 톤',
+      value_comparison: '가성비, 시간/노력 절약, 계절·상황별 활용도를 강조해 왜 지금 이 아이템이 유리한지 짚어주는 가성비 추천형 톤'
+    };
+    const styleGuide = styleGuideMap[stylePreset] || styleGuideMap.problem_solving;
+
+    const cleanNo = String(itemNo || '01').trim();
+    const safeLink = (affiliateLink || '').trim();
+    const disclosureLine = '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.';
+
     const prompt = `
-너는 한국 유튜브 쇼츠 '문제 해결형 꿀템 + 쿠팡/알리 제휴' 전문 PD다.
-아래 상품 정보로 35~45초 분량의 고전환 쇼츠 대본을 JSON으로 작성하라.
+너는 한국 유튜브 쇼츠('1분 꿀템 연구소') 기획자이자 카피라이터다.
+아래 입력 정보를 바탕으로 쇼츠 대본을 JSON으로 작성하라.
 
-[상품명] ${productName}
-[특징/해결하는 불편함] ${features}
-[제휴 링크] ${affiliateLink || '고정 댓글 확인'}
+- 상품 번호: ${cleanNo}번
+- 상품명: ${productName}
+- 해결하는 불편함 / 핵심 장점: ${features}
+- 제휴 링크: ${safeLink || '프로필 링크 안내'}
+- 스타일 가이드: ${styleGuide}
+- 장면 수: 정확히 ${sceneCount}개 장면
 
-[구성 규칙]
-- 총 6개 장면(scenes)으로 구성
-- 장면 1: 강력한 공감/후킹 (예: "아직도 겨울에 창문 틈새 바람 맞고 계세요?")
-- 장면 2~4: 불편함 해결 원리와 핵심 장점 3가지 (짧고 임팩트 있게)
-- 장면 5: 실제 사용 시 변화/만족감
-- 장면 6: 구매 유도 CTA ("지금 프로필 링크나 고정 댓글에서 확인하세요!")
-- subtitle은 화면에 크게 띄울 12~18자 이내 짧은 문구(필요시 \\n으로 2줄)
-- image_prompt는 해당 장면을 묘사하는 영어 프롬프트
+작성 규칙:
+1. "100% 완치", "무조건 효과", "기적", "최고 보장", 의료/효능 과장 등 오해를 부를 수 있는 과도한 단정 표현은 피하고 자연스럽고 현실적인 표현으로 작성하라.
+2. 각 장면(scene)은 3~5초 분량의 짧은 나레이션(narration)과 화면에 띄울 핵심 자막(caption, 12자 내외 권장), 시각 연출 가이드(visual)를 포함하라.
+3. 고정 댓글(pinned_comment)에는 "${cleanNo}번 ${productName}" 안내와 함께 시청자가 프로필 링크에서 번호로 찾아보도록 자연스럽게 유도하고, 마지막에 반드시 다음 문구를 포함하라:
+"${disclosureLine}"
+4. 리틀리/인포크링크 등록용 문구(bio_entry)는 "${cleanNo}번 ${productName}" 형태로 간결하게 작성하라.
+5. 과장 표현을 순화하거나 주의한 포인트를 compliance_note에 1~2문장으로 요약하라.
 
-반드시 아래 JSON 형식만 출력하라 (마크다운 코드블록 없이 순수 JSON):
+반드시 아래 JSON 스키마만 출력하라 (마크다운 코드블록 금지):
 {
-  "title": "쇼츠 제목 (#shorts 포함)",
-  "pinned_comment": "고정 댓글 문구 (제휴 링크 및 쿠팡 파트너스 안내 문구 포함)",
+  "title": "클릭을 유도하는 짧은 쇼츠 제목",
+  "pinned_comment": "고정 댓글 전체 문구",
+  "bio_entry": "${cleanNo}번 ${productName}",
+  "compliance_note": "과장 표현 순화 및 주의 포인트 요약",
   "scenes": [
-    { "narration": "음성 대사", "subtitle": "화면 자막", "image_prompt": "English image prompt" }
+    {
+      "no": 1,
+      "narration": "성우가 읽을 자연스러운 구어체 대본",
+      "caption": "화면 강조 자막",
+      "visual": "화면 구성 설명"
+    }
   ]
 }
 `.trim();
 
-    const res = await fetch(
+    const aiRes = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.4, responseMimeType: 'application/json' }
+          generationConfig: {
+            temperature: 0.55,
+            responseMimeType: 'application/json'
+          }
         })
       }
     );
 
-    const data = await res.json();
-    if (!res.ok || data.error) throw new Error(data.error?.message || res.status);
-    const text = data.candidates[0].content.parts[0].text;
-    return Response.json({ success: true, script: JSON.parse(text) });
+    const aiData = await aiRes.json();
+    if (!aiRes.ok || aiData.error) {
+      throw new Error(aiData.error?.message || aiRes.status);
+    }
+
+    const rawText = aiData.candidates[0].content.parts[0].text;
+    const script = JSON.parse(rawText);
+
+    if (!String(script.pinned_comment || '').includes(disclosureLine)) {
+      script.pinned_comment = `${(script.pinned_comment || '').trim()}\n\n${disclosureLine}`.trim();
+    }
+    if (!script.bio_entry) {
+      script.bio_entry = `${cleanNo}번 ${productName}`;
+    }
+
+    return Response.json({
+      success: true,
+      script
+    });
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });
   }
