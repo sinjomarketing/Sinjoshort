@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SinjoShorts - 꿀템 쇼츠 자동 공장</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0f1115; color: #e4e4e7; font-family: -apple-system, sans-serif; padding: 16px; }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 20px; margin-bottom: 14px; color: #fff; }
+    label { display: block; font-size: 13px; color: #a1a1aa; margin: 12px 0 6px; font-weight: 600; }
+    input, textarea, select {
+      width: 100%; background: #18181b; color: #fff; border: 1px solid #27272a;
+      border-radius: 10px; padding: 11px; font-size: 13px;
+    }
+    .btn {
+      width: 100%; margin-top: 14px; padding: 13px; border: none; border-radius: 10px;
+      background: #10b981; color: #09090b; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    .btn.render { background: #8b5cf6; color: #fff; }
+    .btn:disabled { opacity: 0.5; }
+    .box { margin-top: 18px; background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 14px; display: none; }
+    .copy-box { background: #0f1115; padding: 10px; border-radius: 8px; font-size: 13px; margin: 6px 0 12px; white-space: pre-wrap; }
+    a.dl-link { display: inline-block; margin-top: 10px; color: #34d399; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🎬 SinjoShorts (꿀템 제휴 쇼츠 공장)</h1>
+
+    <label>접속 비밀번호</label>
+    <input type="password" id="pw" placeholder="Cloudflare ACCESS_PASSWORD" />
+
+    <label>1. 상품명</label>
+    <input id="productName" placeholder="예: 실리콘 창문 틈새 바람막이" />
+
+    <label>2. 해결하는 불편함 / 핵심 장점</label>
+    <textarea id="features" rows="3" placeholder="예: 겨울철 창문 외풍 차단, 공구 없이 3초 부착, 난방비 절약, 5천원대 가성비"></textarea>
+
+    <label>3. 제휴 링크 (쿠팡 파트너스 / 알리)</label>
+    <input id="affiliateLink" placeholder="https://link.coupang.com/..." />
+
+    <button id="genBtn" class="btn">1단계: AI 대본 & 고정 댓글 생성</button>
+
+    <div id="resultBox" class="box">
+      <label>유튜브 제목</label>
+      <div id="titleOut" class="copy-box"></div>
+
+      <label>고정 댓글 (복사해서 바로 등록)</label>
+      <div id="commentOut" class="copy-box"></div>
+
+      <label>성우 목소리 선택</label>
+      <select id="voiceSelect">
+        <option value="ko-KR-SunHiNeural">여성 성우 (선희 - 깔끔/정보전달)</option>
+        <option value="ko-KR-InJoonNeural">남성 성우 (인준 - 신뢰감/리뷰)</option>
+      </select>
+
+      <label>장면별 대본 JSON (필요시 직접 수정 가능)</label>
+      <textarea id="scriptJson" rows="10"></textarea>
+
+      <button id="renderBtn" class="btn render">2단계: GitHub 무료 서버에서 쇼츠 MP4 자동 제작</button>
+      <div id="renderStatus" style="margin-top:10px; font-size:13px;"></div>
+    </div>
+  </div>
+
+  <script>
+    const pw = document.getElementById('pw');
+    pw.value = localStorage.getItem('sinjoshorts_pw') || '';
+    pw.addEventListener('input', () => localStorage.setItem('sinjoshorts_pw', pw.value));
+
+    const genBtn = document.getElementById('genBtn');
+    const renderBtn = document.getElementById('renderBtn');
+    const resultBox = document.getElementById('resultBox');
+
+    genBtn.addEventListener('click', async () => {
+      genBtn.disabled = true;
+      genBtn.textContent = 'AI가 꿀템 대본을 기획 중입니다...';
+      try {
+        const res = await fetch('/api/script', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            password: pw.value,
+            productName: document.getElementById('productName').value,
+            features: document.getElementById('features').value,
+            affiliateLink: document.getElementById('affiliateLink').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+
+        document.getElementById('titleOut').textContent = data.script.title;
+        document.getElementById('commentOut').textContent = data.script.pinned_comment;
+        document.getElementById('scriptJson').value = JSON.stringify(data.script, null, 2);
+        resultBox.style.display = 'block';
+      } catch (e) {
+        alert('오류: ' + e.message);
+      } finally {
+        genBtn.disabled = false;
+        genBtn.textContent = '1단계: AI 대본 & 고정 댓글 생성';
+      }
+    });
+
+    renderBtn.addEventListener('click', async () => {
+      renderBtn.disabled = true;
+      renderBtn.textContent = 'GitHub 렌더링 서버에 작업 전송 중...';
+      try {
+        const script = JSON.parse(document.getElementById('scriptJson').value);
+        const res = await fetch('/api/render', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            password: pw.value,
+            script,
+            voice: document.getElementById('voiceSelect').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+
+        document.getElementById('renderStatus').innerHTML =
+          `✅ 렌더링 시작! 약 1~2분 후 아래 링크에서 <b>sinjo-short-mp4</b>를 다운로드하세요.<br>` +
+          `<a class="dl-link" href="${data.actionsUrl}" target="_blank">👉 GitHub Actions 다운로드 페이지 열기</a>`;
+      } catch (e) {
+        alert('오류: ' + e.message);
+      } finally {
+        renderBtn.disabled = false;
+        renderBtn.textContent = '2단계: GitHub 무료 서버에서 쇼츠 MP4 자동 제작';
+      }
+    });
+  </script>
+</body>
+</html>
