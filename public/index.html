@@ -6,14 +6,17 @@
   <title>SinjoShorts - 꿀템 쇼츠 자동 공장</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #0f1115; color: #e4e4e7; font-family: -apple-system, sans-serif; padding: 16px; }
-    .wrap { max-width: 760px; margin: 0 auto; }
+    body { background: #0f1115; color: #e4e4e7; font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 16px; }
+    .wrap { max-width: 820px; margin: 0 auto; padding-bottom: 48px; }
     h1 { font-size: 20px; margin-bottom: 14px; color: #fff; }
+    h2 { font-size: 16px; margin-bottom: 10px; color: #fff; }
     label { display: block; font-size: 13px; color: #a1a1aa; margin: 12px 0 6px; font-weight: 600; }
     input, textarea, select {
       width: 100%; background: #18181b; color: #fff; border: 1px solid #27272a;
       border-radius: 10px; padding: 11px; font-size: 13px;
     }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    @media (max-width: 640px) { .grid-3 { grid-template-columns: 1fr; } }
     .btn {
       width: 100%; margin-top: 14px; padding: 13px; border: none; border-radius: 10px;
       background: #10b981; color: #09090b; font-weight: 700; font-size: 14px; cursor: pointer;
@@ -23,11 +26,41 @@
       border: 1px solid #3f3f46; font-size: 13px;
     }
     .btn.render { background: #8b5cf6; color: #fff; }
-    .btn:disabled { opacity: 0.5; }
-    .hint { font-size: 12px; color: #71717a; margin-top: 6px; }
+    .btn.small {
+      width: auto; margin-top: 0; padding: 6px 10px; font-size: 12px;
+      background: #27272a; color: #e4e4e7; border: 1px solid #3f3f46; border-radius: 8px;
+    }
+    .btn.danger { background: #3f1d24; color: #fda4af; border-color: #881337; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .hint { font-size: 12px; color: #71717a; margin-top: 6px; line-height: 1.45; }
     .box { margin-top: 18px; background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 14px; display: none; }
-    .copy-box { background: #0f1115; padding: 10px; border-radius: 8px; font-size: 13px; margin: 6px 0 12px; white-space: pre-wrap; }
+    .panel { margin-top: 20px; background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 14px; }
+    .row-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .copy-box {
+      background: #0f1115; border: 1px solid #27272a; padding: 10px; border-radius: 8px;
+      font-size: 13px; margin: 6px 0 12px; white-space: pre-wrap; line-height: 1.5;
+    }
+    .note-box {
+      background: #17202a; border: 1px solid #1e3a5f; color: #bae6fd;
+      padding: 10px; border-radius: 8px; font-size: 12px; margin: 6px 0 12px; line-height: 1.5;
+    }
+    .history-item {
+      background: #0f1115; border: 1px solid #27272a; border-radius: 10px;
+      padding: 12px; margin-top: 10px;
+    }
+    .history-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .history-title { font-size: 14px; font-weight: 700; color: #fff; }
+    .history-meta { font-size: 12px; color: #a1a1aa; margin-top: 4px; }
+    .checks { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: 12px; color: #d4d4d8; }
+    .checks label { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-weight: 500; cursor: pointer; }
+    .checks input[type="checkbox"] { width: auto; accent-color: #10b981; }
+    .actions-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
     a.dl-link { display: inline-block; margin-top: 10px; color: #34d399; font-weight: 700; }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: #10b981; color: #09090b; font-weight: 700; font-size: 13px;
+      padding: 9px 16px; border-radius: 999px; display: none; z-index: 999;
+    }
   </style>
 </head>
 <body>
@@ -42,6 +75,29 @@
     <button id="inspectBtn" type="button" class="btn inspect">🔍 링크로 상품명 · 장점 자동 분석</button>
     <div class="hint">단축 링크나 보안 페이지의 경우 일부 항목은 수동 보완이 필요할 수 있습니다.</div>
 
+    <div class="grid-3">
+      <div>
+        <label>상품 번호 (리틀리/고정댓글용)</label>
+        <input id="itemNo" value="01" placeholder="예: 01" />
+      </div>
+      <div>
+        <label>대본 스타일 프리셋</label>
+        <select id="stylePreset">
+          <option value="problem_solving">3초 후킹 · 문제해결형</option>
+          <option value="honest_review">자취생 솔직 리뷰형</option>
+          <option value="value_comparison">가성비 비교 · 추천형</option>
+        </select>
+      </div>
+      <div>
+        <label>영상 길이 / 장면 수</label>
+        <select id="lengthPreset">
+          <option value="short">짧은 숏컷 (약 15초 / 4장면)</option>
+          <option value="standard" selected>기본 쇼츠 (약 25~30초 / 6장면)</option>
+          <option value="detailed">디테일 풀버전 (약 40초 / 8장면)</option>
+        </select>
+      </div>
+    </div>
+
     <label>2. 상품명</label>
     <input id="productName" placeholder="예: 실리콘 창문 틈새 바람막이" />
 
@@ -51,11 +107,26 @@
     <button id="genBtn" type="button" class="btn">1단계: AI 대본 & 고정 댓글 생성</button>
 
     <div id="resultBox" class="box">
-      <label>유튜브 제목</label>
+      <div class="row-head">
+        <label style="margin:0;">유튜브 제목</label>
+        <button type="button" class="btn small" onclick="copyText('titleOut')">복사</button>
+      </div>
       <div id="titleOut" class="copy-box"></div>
 
-      <label>고정 댓글 (복사해서 바로 등록)</label>
+      <div class="row-head">
+        <label style="margin:0;">고정 댓글 (복사해서 바로 등록)</label>
+        <button type="button" class="btn small" onclick="copyText('commentOut')">복사</button>
+      </div>
       <div id="commentOut" class="copy-box"></div>
+
+      <div class="row-head">
+        <label style="margin:0;">리틀리 / 인포크링크 등록용 문구</label>
+        <button type="button" class="btn small" onclick="copyText('bioOut')">복사</button>
+      </div>
+      <div id="bioOut" class="copy-box"></div>
+
+      <label style="margin:0;">과장·단정 표현 체크 메모</label>
+      <div id="complianceOut" class="note-box"></div>
 
       <label>성우 목소리 선택</label>
       <select id="voiceSelect">
@@ -69,17 +140,169 @@
       <button id="renderBtn" type="button" class="btn render">2단계: GitHub 무료 서버에서 쇼츠 MP4 자동 제작</button>
       <div id="renderStatus" style="margin-top:10px; font-size:13px;"></div>
     </div>
+
+    <div class="panel">
+      <div class="row-head">
+        <h2 style="margin:0;">📋 최근 만든 상품 이력 & 체크리스트</h2>
+        <button type="button" class="btn small danger" onclick="clearHistory()">전체 삭제</button>
+      </div>
+      <div class="hint">브라우저에 저장되며, 클릭해서 불러오거나 업로드 진행 상황을 체크할 수 있습니다.</div>
+      <div id="historyList"></div>
+    </div>
   </div>
 
+  <div id="toast" class="toast">복사되었습니다</div>
+
   <script>
+    const STORAGE_PW = 'sinjoshorts_pw';
+    const STORAGE_HISTORY = 'sinjoshorts_history_v1';
+
     const pw = document.getElementById('pw');
-    pw.value = localStorage.getItem('sinjoshorts_pw') || '';
-    pw.addEventListener('input', () => localStorage.setItem('sinjoshorts_pw', pw.value));
+    pw.value = localStorage.getItem(STORAGE_PW) || '';
+    pw.addEventListener('input', () => localStorage.setItem(STORAGE_PW, pw.value));
 
     const inspectBtn = document.getElementById('inspectBtn');
     const genBtn = document.getElementById('genBtn');
     const renderBtn = document.getElementById('renderBtn');
     const resultBox = document.getElementById('resultBox');
+
+    let currentItemId = null;
+
+    function showToast(msg = '복사되었습니다') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 1600);
+    }
+
+    async function copyText(elementId) {
+      const text = document.getElementById(elementId).textContent || '';
+      if (!text.trim()) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('클립보드에 복사했습니다');
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('복사했습니다');
+      }
+    }
+
+    function getHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(list) {
+      localStorage.setItem(STORAGE_HISTORY, JSON.stringify(list.slice(0, 30)));
+      renderHistory();
+    }
+
+    function formatNextItemNo(list) {
+      if (!list.length) return '01';
+      const nums = list
+        .map(x => parseInt(String(x.itemNo || '0').replace(/\D/g, ''), 10))
+        .filter(n => !Number.isNaN(n));
+      const maxNo = nums.length ? Math.max(...nums) : 0;
+      return String(maxNo + 1).padStart(2, '0');
+    }
+
+    function upsertHistoryItem(item) {
+      const list = getHistory();
+      const idx = list.findIndex(x => x.id === item.id);
+      if (idx >= 0) {
+        list[idx] = { ...list[idx], ...item };
+      } else {
+        list.unshift(item);
+      }
+      saveHistory(list);
+    }
+
+    function toggleCheck(id, key, checked) {
+      const list = getHistory();
+      const target = list.find(x => x.id === id);
+      if (!target) return;
+      target.checks = { ...(target.checks || {}), [key]: checked };
+      saveHistory(list);
+    }
+
+    function loadHistoryItem(id) {
+      const item = getHistory().find(x => x.id === id);
+      if (!item) return;
+      currentItemId = item.id;
+      document.getElementById('itemNo').value = item.itemNo || '01';
+      document.getElementById('productName').value = item.productName || '';
+      document.getElementById('features').value = item.features || '';
+      document.getElementById('affiliateLink').value = item.affiliateLink || '';
+      if (item.stylePreset) document.getElementById('stylePreset').value = item.stylePreset;
+      if (item.lengthPreset) document.getElementById('lengthPreset').value = item.lengthPreset;
+
+      if (item.script) {
+        document.getElementById('titleOut').textContent = item.script.title || '';
+        document.getElementById('commentOut').textContent = item.script.pinned_comment || '';
+        document.getElementById('bioOut').textContent = item.script.bio_entry || `${item.itemNo || '01'}번 ${item.productName || ''}`;
+        document.getElementById('complianceOut').textContent = item.script.compliance_note || '특이 사항 없음';
+        document.getElementById('scriptJson').value = JSON.stringify(item.script, null, 2);
+        resultBox.style.display = 'block';
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('이력을 불러왔습니다');
+    }
+
+    function deleteHistoryItem(id) {
+      const list = getHistory().filter(x => x.id !== id);
+      saveHistory(list);
+    }
+
+    function clearHistory() {
+      if (!confirm('저장된 상품 이력을 모두 삭제할까요?')) return;
+      localStorage.removeItem(STORAGE_HISTORY);
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const container = document.getElementById('historyList');
+      const list = getHistory();
+      if (!list.length) {
+        container.innerHTML = '<div class="hint">아직 저장된 상품 이력이 없습니다. 대본을 생성하면 자동으로 기록됩니다.</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(item => {
+        const c = item.checks || {};
+        const linkHtml = item.affiliateLink
+          ? ` · 링크: ${item.affiliateLink}`
+          : '';
+        return `
+          <div class="history-item">
+            <div class="history-top">
+              <div>
+                <div class="history-title">[${item.itemNo || '01'}번] ${item.productName || '이름 없음'}</div>
+                <div class="history-meta">${item.createdAt || ''}${linkHtml}</div>
+              </div>
+              <div class="actions-row" style="margin-top:0;">
+                <button type="button" class="btn small" onclick="loadHistoryItem('${item.id}')">불러오기</button>
+                <button type="button" class="btn small danger" onclick="deleteHistoryItem('${item.id}')">삭제</button>
+              </div>
+            </div>
+            <div class="checks">
+              <label><input type="checkbox" ${c.scriptDone ? 'checked' : ''} onchange="toggleCheck('${item.id}', 'scriptDone', this.checked)" /> 대본 생성</label>
+              <label><input type="checkbox" ${c.renderRequested ? 'checked' : ''} onchange="toggleCheck('${item.id}', 'renderRequested', this.checked)" /> MP4 요청</label>
+              <label><input type="checkbox" ${c.uploaded ? 'checked' : ''} onchange="toggleCheck('${item.id}', 'uploaded', this.checked)" /> 쇼츠 업로드</label>
+              <label><input type="checkbox" ${c.commentPinned ? 'checked' : ''} onchange="toggleCheck('${item.id}', 'commentPinned', this.checked)" /> 고정 댓글</label>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
 
     inspectBtn.addEventListener('click', async () => {
       const url = document.getElementById('affiliateLink').value.trim();
@@ -93,20 +316,14 @@
         const res = await fetch('/api/inspect', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            password: pw.value,
-            url
-          })
+          body: JSON.stringify({ password: pw.value, url })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
 
-        if (data.productName) {
-          document.getElementById('productName').value = data.productName;
-        }
-        if (data.features) {
-          document.getElementById('features').value = data.features;
-        }
+        if (data.productName) document.getElementById('productName').value = data.productName;
+        if (data.features) document.getElementById('features').value = data.features;
+        showToast('상품 정보를 채웠습니다');
       } catch (e) {
         alert('자동 분석 오류: ' + e.message);
       } finally {
@@ -119,23 +336,55 @@
       genBtn.disabled = true;
       genBtn.textContent = 'AI가 꿀템 대본을 기획 중입니다...';
       try {
+        const itemNo = document.getElementById('itemNo').value.trim() || '01';
+        const productName = document.getElementById('productName').value.trim();
+        const features = document.getElementById('features').value.trim();
+        const affiliateLink = document.getElementById('affiliateLink').value.trim();
+        const stylePreset = document.getElementById('stylePreset').value;
+        const lengthPreset = document.getElementById('lengthPreset').value;
+
         const res = await fetch('/api/script', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             password: pw.value,
-            productName: document.getElementById('productName').value,
-            features: document.getElementById('features').value,
-            affiliateLink: document.getElementById('affiliateLink').value
+            productName,
+            features,
+            affiliateLink,
+            stylePreset,
+            lengthPreset,
+            itemNo
           })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
 
-        document.getElementById('titleOut').textContent = data.script.title;
-        document.getElementById('commentOut').textContent = data.script.pinned_comment;
+        document.getElementById('titleOut').textContent = data.script.title || '';
+        document.getElementById('commentOut').textContent = data.script.pinned_comment || '';
+        document.getElementById('bioOut').textContent = data.script.bio_entry || `${itemNo}번 ${productName}`;
+        document.getElementById('complianceOut').textContent = data.script.compliance_note || '특이 사항 없음';
         document.getElementById('scriptJson').value = JSON.stringify(data.script, null, 2);
         resultBox.style.display = 'block';
+
+        const id = currentItemId || String(Date.now());
+        currentItemId = id;
+        const existing = getHistory().find(x => x.id === id);
+
+        upsertHistoryItem({
+          id,
+          itemNo,
+          productName,
+          features,
+          affiliateLink,
+          stylePreset,
+          lengthPreset,
+          script: data.script,
+          createdAt: existing?.createdAt || new Date().toLocaleString('ko-KR'),
+          checks: { ...(existing?.checks || {}), scriptDone: true }
+        });
+
+        const nextNo = formatNextItemNo(getHistory());
+        document.getElementById('itemNo').value = nextNo;
       } catch (e) {
         alert('오류: ' + e.message);
       } finally {
@@ -164,6 +413,10 @@
         document.getElementById('renderStatus').innerHTML =
           `✅ 렌더링 시작! 약 1~2분 후 아래 링크에서 <b>sinjo-short-mp4</b>를 다운로드하세요.<br>` +
           `<a class="dl-link" href="${data.actionsUrl}" target="_blank">👉 GitHub Actions 다운로드 페이지 열기</a>`;
+
+        if (currentItemId) {
+          toggleCheck(currentItemId, 'renderRequested', true);
+        }
       } catch (e) {
         alert('오류: ' + e.message);
       } finally {
@@ -171,6 +424,8 @@
         renderBtn.textContent = '2단계: GitHub 무료 서버에서 쇼츠 MP4 자동 제작';
       }
     });
+
+    renderHistory();
   </script>
 </body>
 </html>
