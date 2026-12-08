@@ -1,42 +1,49 @@
 async function callGeminiJson(apiKey, prompt, temperature = 0.3) {
   const models = [
     'gemini-3.5-flash-lite',
-    'gemini-2.5-flash-lite',
     'gemini-2.0-flash'
   ];
 
   let lastError = '';
   for (const model of models) {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature,
-            responseMimeType: 'application/json'
-          }
-        })
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature,
+              responseMimeType: 'application/json'
+            }
+          })
+        }
+      );
+
+      const data = await res.json();
+      if (res.ok && !data.error) {
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        return JSON.parse(rawText);
       }
-    );
 
-    const data = await res.json();
-    if (res.ok && !data.error) {
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-      return JSON.parse(rawText);
-    }
+      const msg = data?.error?.message || `HTTP ${res.status}`;
+      lastError = `${model}: ${msg}`;
+      const isTemporary = res.status === 429 || res.status === 503 || /high demand|overloaded/i.test(msg);
+      const isModelUnavailable = /no longer available|not found|not available/i.test(msg);
 
-    const msg = data?.error?.message || `HTTP ${res.status}`;
-    lastError = `${model}: ${msg}`;
-    const isOverloaded =
-      res.status === 429 ||
-      res.status === 503 ||
-      /high demand|overloaded|quota|unavailable|not found|not available/i.test(msg);
-
-    if (!isOverloaded) {
-      throw new Error(msg);
+      if (isModelUnavailable) {
+        break;
+      }
+      if (isTemporary && attempt === 0) {
+        await new Promise(r => setTimeout(r, 800));
+        continue;
+      }
+      if (!isTemporary) {
+        throw new Error(msg);
+      }
+      break;
     }
   }
 
