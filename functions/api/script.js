@@ -1,3 +1,48 @@
+async function callGeminiJson(apiKey, prompt, temperature = 0.55) {
+  const models = [
+    'gemini-3.5-flash-lite',
+    'gemini-2.5-flash-lite',
+    'gemini-2.0-flash'
+  ];
+
+  let lastError = '';
+  for (const model of models) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature,
+            responseMimeType: 'application/json'
+          }
+        })
+      }
+    );
+
+    const data = await res.json();
+    if (res.ok && !data.error) {
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      return JSON.parse(rawText);
+    }
+
+    const msg = data?.error?.message || `HTTP ${res.status}`;
+    lastError = `${model}: ${msg}`;
+    const isOverloaded =
+      res.status === 429 ||
+      res.status === 503 ||
+      /high demand|overloaded|quota|unavailable|not found|not available/i.test(msg);
+
+    if (!isOverloaded) {
+      throw new Error(msg);
+    }
+  }
+
+  throw new Error(lastError || '모든 모델 호출에 실패했습니다.');
+}
+
 export async function onRequestPost(context) {
   const { request, env } = context;
   try {
@@ -73,28 +118,7 @@ export async function onRequestPost(context) {
 }
 `.trim();
 
-    const aiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${env.GEMINI_API_KEY}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.55,
-            responseMimeType: 'application/json'
-          }
-        })
-      }
-    );
-
-    const aiData = await aiRes.json();
-    if (!aiRes.ok || aiData.error) {
-      throw new Error(aiData.error?.message || aiRes.status);
-    }
-
-    const rawText = aiData.candidates[0].content.parts[0].text;
-    const script = JSON.parse(rawText);
+    const script = await callGeminiJson(env.GEMINI_API_KEY, prompt, 0.55);
 
     if (!String(script.pinned_comment || '').includes(disclosureLine)) {
       script.pinned_comment = `${(script.pinned_comment || '').trim()}\n\n${disclosureLine}`.trim();
